@@ -529,7 +529,7 @@
             const health = data.health;
             
             renderHostInfo(gpu.host_info);
-            renderBasicInfo(gpu.basic_info);
+            renderBasicInfo(gpu.basic_info, gpu.driver, health);
             renderMemInfo(gpu.memory);
             renderHealth(health);
             
@@ -644,12 +644,33 @@
             }
         }
 
-        function renderBasicInfo(info) {
+        function renderBasicInfo(info, driver, health) {
+            const perfState = health?.performance?.state || '正常';
+            const perfStatus = health?.performance?.status || 'unknown';
+            const statusMap = {
+                'P0': '最大性能',
+                'P1': '高性能',
+                'P2': '均衡',
+                'P3': '低功耗',
+                'P4': '节能',
+                'P5': '最低功耗',
+                'P6': '深度节能',
+                'P7': '深度节能',
+                'P8': '空闲',
+                'P9': '深度空闲',
+                'P10': '深度空闲',
+                'idle': '空闲',
+                'active': '运行中'
+            };
+            const statusText = statusMap[perfState] || statusMap[perfStatus] || perfState;
+            
             document.getElementById('basicInfo').innerHTML = `
                 <div class="info-card"><h4>GPU型号</h4><div class="info-item"><span class="info-value">${info.product_name || 'N/A'}</span></div></div>
                 <div class="info-card"><h4>GPU序列号</h4><div class="info-item"><span class="info-value">${info.serial_number || 'N/A'}</span></div></div>
                 <div class="info-card"><h4>VBIOS版本</h4><div class="info-item"><span class="info-value">${info.vbios_version || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>驱动版本</h4><div class="info-item"><span class="info-value">${info.driver_version || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>驱动版本</h4><div class="info-item"><span class="info-value">${driver?.driver_version || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>CUDA版本</h4><div class="info-item"><span class="info-value">${driver?.cuda_version || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>运行状态</h4><div class="info-item"><span class="info-value">${statusText}</span></div></div>
             `;
         }
 
