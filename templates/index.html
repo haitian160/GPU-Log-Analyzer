@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>GPU Log Analyzer - 日志分析工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            min-height: 100vh;
+            color: #e4e4e7;
+            padding: 12px;
+        }
+        .container { max-width: 1600px; margin: 0 auto; }
+        header { text-align: center; padding: 15px 0; }
+        h1 {
+            font-size: 1.6rem;
+            background: linear-gradient(90deg, #00d4ff, #7b2ff7);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .upload-section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 20px;
+            text-align: center;
+            border: 2px dashed rgba(255,255,255,0.1);
+            margin-bottom: 12px;
+        }
+        .upload-btn {
+            display: inline-block;
+            padding: 10px 25px;
+            background: linear-gradient(135deg, #00d4ff, #7b2ff7);
+            color: white;
+            border-radius: 6px;
+            cursor: pointer;
+            font-weight: 600;
+        }
+        .demo-btn {
+            display: inline-block;
+            padding: 10px 20px;
+            background: transparent;
+            border: 2px solid #00d4ff;
+            color: #00d4ff;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-left: 10px;
+        }
+        input[type="file"] { display: none; }
+        .loading { display: none; text-align: center; padding: 40px; }
+        .spinner {
+            width: 40px; height: 40px;
+            border: 3px solid rgba(255,255,255,0.1);
+            border-top-color: #00d4ff;
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+        .results { display: none; }
+        
+        .top-section {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 10px;
+            margin-bottom: 12px;
+        }
+        .section {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 12px;
+        }
+        .section h3 { color: #00d4ff; margin-bottom: 10px; font-size: 0.9rem; }
+        .info-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+        .info-card { background: rgba(0,0,0,0.3); border-radius: 6px; padding: 10px; }
+        .info-card h4 { color: #7b2ff7; margin-bottom: 6px; font-size: 0.8rem; }
+        .info-item { display: flex; justify-content: space-between; padding: 3px 0; font-size: 0.8rem; }
+        .info-label { color: #9ca3af; }
+        .info-value { color: #e4e4e7; font-weight: 500; }
+        .health-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+        .health-item { background: rgba(0,0,0,0.3); border-radius: 6px; padding: 8px; text-align: center; }
+        .health-icon { font-size: 1rem; }
+        .health-value { font-size: 0.9rem; font-weight: bold; }
+        .health-label { color: #9ca3af; font-size: 0.7rem; }
+        
+        .main-content {
+            display: grid;
+            grid-template-columns: 320px 1fr;
+            gap: 12px;
+            height: 500px;
+        }
+        
+        .issues-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .issues-panel h3 { color: #00d4ff; margin-bottom: 12px; font-size: 0.95rem; }
+        
+        .issue-filters {
+            display: flex;
+            gap: 6px;
+            margin-bottom: 12px;
+            flex-wrap: wrap;
+        }
+        
+        .filter-btn {
+            padding: 5px 12px;
+            border-radius: 15px;
+            font-size: 0.75rem;
+            font-weight: 600;
+            cursor: pointer;
+            border: none;
+        }
+        
+        .filter-critical { background: #ef4444; color: white; }
+        .filter-warning { background: #f59e0b; color: #1a1a2e; }
+        .filter-info { background: #3b82f6; color: white; }
+        .filter-all { background: #6b7280; color: white; }
+        
+        .issues-list {
+            flex: 1;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            min-height: 0;
+        }
+        
+        .issue-item {
+            padding: 10px 12px;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            cursor: pointer;
+            border-left: 3px solid transparent;
+        }
+        
+        .issue-item:hover { background: rgba(255,255,255,0.05); }
+        .issue-item.active { background: rgba(0,212,255,0.15); }
+        .issue-item.critical { border-left-color: #ef4444; }
+        .issue-item.warning { border-left-color: #f59e0b; }
+        .issue-item.info { border-left-color: #3b82f6; }
+        
+        .issue-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 5px;
+        }
+        
+        .issue-badge {
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 0.65rem;
+            font-weight: 600;
+        }
+        
+        .issue-critical { background: #ef4444; color: white; }
+        .issue-warning { background: #f59e0b; color: #1a1a2e; }
+        .issue-info { background: #3b82f6; color: white; }
+        
+        .issue-title { font-size: 0.85rem; font-weight: 500; }
+        .issue-desc { font-size: 0.75rem; color: #9ca3af; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .issue-line { font-size: 0.7rem; color: #6b7280; margin-top: 4px; }
+        
+        .log-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+            height: 100%;
+            overflow: hidden;
+        }
+        
+        .log-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+        }
+        
+        .log-header h3 { color: #00d4ff; font-size: 0.95rem; }
+        .log-stats { font-size: 0.75rem; color: #9ca3af; }
+        
+        .log-content {
+            flex: 1;
+            overflow-y: auto;
+            background: rgba(0,0,0,0.5);
+            border-radius: 8px;
+            font-family: 'Consolas', 'Monaco', monospace;
+            font-size: 0.75rem;
+            line-height: 1.5;
+            min-height: 0;
+        }
+        
+        .log-line {
+            padding: 2px 10px;
+            border-bottom: 1px solid rgba(255,255,255,0.02);
+            white-space: pre-wrap;
+            word-break: break-all;
+        }
+        
+        .log-line:hover { background: rgba(255,255,255,0.03); }
+        .log-line.highlight { background: rgba(0,212,255,0.2); }
+        .log-line.error { color: #f87171; }
+        .log-line.warning { color: #fbbf24; }
+        .log-line.info { color: #60a5fa; }
+        
+        .log-line-num {
+            display: inline-block;
+            width: 50px;
+            color: #6b7280;
+            user-select: none;
+        }
+        
+        .detail-panel {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 12px;
+            margin-top: 12px;
+            display: none;
+            max-height: 200px;
+            overflow-y: auto;
+        }
+        
+        .detail-panel.show { display: block; }
+        
+        .detail-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 10px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+        
+        .detail-title { color: #00d4ff; font-size: 0.9rem; }
+        
+        .detail-section {
+            background: rgba(0,0,0,0.3);
+            border-radius: 6px;
+            padding: 10px;
+            margin-bottom: 8px;
+        }
+        
+        .detail-section h4 { color: #7b2ff7; margin-bottom: 8px; font-size: 0.8rem; }
+        
+        .cause-box {
+            border-left: 3px solid #ef4444;
+            padding: 8px;
+            background: rgba(239,68,68,0.1);
+            border-radius: 0 6px 6px 0;
+            margin-bottom: 8px;
+        }
+        
+        .cause-box h4 { color: #ef4444; margin-bottom: 6px; font-size: 0.8rem; }
+        .cause-box ul { margin-left: 15px; font-size: 0.75rem; }
+        .cause-box li { margin-bottom: 3px; }
+        
+        .solution-box {
+            border-left: 3px solid #10b981;
+            padding: 8px;
+            background: rgba(16,185,129,0.1);
+            border-radius: 0 6px 6px 0;
+        }
+        
+        .solution-box h4 { color: #10b981; margin-bottom: 6px; font-size: 0.8rem; }
+        .solution-box ul { margin-left: 15px; font-size: 0.75rem; }
+        .solution-box li { margin-bottom: 3px; }
+        
+        .ref-links {
+            border-left: 3px solid #3b82f6;
+            padding: 8px;
+            background: rgba(59,130,246,0.1);
+            border-radius: 0 6px 6px 0;
+        }
+        
+        .ref-links h4 { color: #3b82f6; margin-bottom: 6px; font-size: 0.8rem; }
+        .ref-links a { display: block; color: #60a5fa; font-size: 0.75rem; margin-bottom: 3px; text-decoration: none; }
+        .ref-links a:hover { text-decoration: underline; }
+        
+        .command-box {
+            background: rgba(0,0,0,0.4);
+            padding: 6px 10px;
+            border-radius: 4px;
+            margin: 5px 0;
+            font-size: 0.75rem;
+        }
+        
+        .command-box .cmd { color: #22c55e; }
+        
+        .close-detail {
+            background: none;
+            border: none;
+            color: #9ca3af;
+            cursor: pointer;
+            font-size: 1.2rem;
+        }
+        
+        .summary-count { display: flex; gap: 8px; margin-bottom: 10px; }
+        .count-badge { padding: 4px 10px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+        .no-issues { padding: 20px; text-align: center; color: #6b7280; }
+        .file-types { color: #6b7280; font-size: 0.8rem; margin-top: 8px; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>GPU Log Analyzer</h1>
+            <p style="color:#9ca3af;font-size:0.85rem">NVIDIA GPU 日志分析工具</p>
+        </header>
+        
+        <div class="upload-section">
+            <label class="upload-btn">
+                选择日志文件
+                <input type="file" id="logFile" accept=".log,.log.gz,.zip,.txt">
+            </label>
+            <button class="demo-btn" onclick="loadDemo()">示例日志</button>
+            <p class="file-types">支持: .log, .log.gz, .zip, .txt</p>
+        </div>
+        
+        <div class="loading" id="loading">
+            <div class="spinner"></div>
+            <p>正在分析日志...</p>
+        </div>
+        
+        <div class="results" id="results">
+            <div class="top-section">
+                <div class="section">
+                    <h3>GPU 信息</h3>
+                    <div class="info-grid" id="basicInfo"></div>
+                </div>
+                <div class="section">
+                    <h3>显存信息</h3>
+                    <div class="info-grid" id="memInfo"></div>
+                </div>
+                <div class="section">
+                    <h3>PCIe 状态</h3>
+                    <div class="info-grid" id="pciInfo"></div>
+                </div>
+                <div class="section">
+                    <h3>健康状态</h3>
+                    <div class="health-grid" id="healthGrid"></div>
+                </div>
+            </div>
+            
+            <div class="main-content">
+                <div class="issues-panel">
+                    <h3>🔍 发现的问题</h3>
+                    <div class="summary-count" id="summaryCount"></div>
+                    <div class="issue-filters" id="issueFilters">
+                        <button class="filter-btn filter-all active" onclick="filterIssues('all')">全部</button>
+                        <button class="filter-btn filter-critical" onclick="filterIssues('critical')">严重</button>
+                        <button class="filter-btn filter-warning" onclick="filterIssues('warning')">警告</button>
+                        <button class="filter-btn filter-info" onclick="filterIssues('info')">信息</button>
+                    </div>
+                    <div class="issues-list" id="issuesList"></div>
+                </div>
+                
+                <div class="log-panel">
+                    <div class="log-header">
+                        <h3>📄 完整日志</h3>
+                        <span class="log-stats" id="logStats"></span>
+                    </div>
+                    <div class="log-content" id="logContent"></div>
+                </div>
+            </div>
+            
+            <div class="detail-panel" id="detailPanel">
+                <div class="detail-header">
+                    <span class="detail-title">📌 问题详情</span>
+                    <button class="close-detail" onclick="closeDetail()">×</button>
+                </div>
+                <div id="detailContent"></div>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let logData = { lines: [], content: '', allIssues: [] };
+        let currentFilter = 'all';
+        
+        const XID_DB = {
+            8: { name: 'FIFO_TIMEOUT', desc: 'GPU空闲超时', severity: 'warning', causes: ['GPU负载过重', '驱动不兼容', '散热不良'], solutions: ['降低GPU负载', '更新驱动', '检查散热'], commands: ['nvidia-smi -q'], refs: [{t:'NVIDIA Forum',u:'https://forums.developer.nvidia.com'}] },
+            13: { name: 'GR_EXCEPTION', desc: '图形异常', severity: 'warning', causes: ['应用内存访问错误', 'CUDA内核错误'], solutions: ['使用CUDA-GDB调试', '检查代码'], commands: ['cuda-gdb ./app'], refs: [{t:'CUDA-GDB',u:'https://docs.nvidia.com/cuda/cuda-gdb'}] },
+            31: { name: 'MMU_ERR_FLT', desc: 'MMU页错误', severity: 'critical', causes: ['非法内存访问', '驱动缺陷'], solutions: ['检查内存分配', '更新驱动'], commands: ['nvidia-smi -q | grep memory'], refs: [] },
+            32: { name: 'PBDMA_ERROR', desc: 'DMA传输错误', severity: 'critical', causes: ['PCIe信号问题', '插槽接触不良'], solutions: ['重新插拔显卡', '更换插槽'], commands: ['nvidia-smi -q | grep PCIe'], refs: [] },
+            38: { name: 'WATCHDOG', desc: '看门狗超时', severity: 'critical', causes: ['GPU无响应', '散热故障'], solutions: ['重启GPU', '检查散热'], commands: ['nvidia-smi --gpu-reset'], refs: [] },
+            46: { name: 'GPU_TIMEOUT', desc: 'GPU超时', severity: 'warning', causes: ['负载过大', '算法效率低'], solutions: ['优化代码', '限制功率'], commands: ['nvidia-smi -pl 250'], refs: [] },
+            48: { name: 'ECC_DBE', desc: '双位ECC错误', severity: 'critical', causes: ['显存硬件故障', '显存老化'], solutions: ['GPU重置', '考虑更换GPU'], commands: ['nvidia-smi -q | grep ECC'], refs: [{t:'ECC文档',u:'https://docs.nvidia.com/deploy/gpu-ecc-computing'}] },
+            53: { name: 'TEMP_THROTTLE', desc: '温度降频', severity: 'warning', causes: ['散热不良', '风扇故障'], solutions: ['清理散热器', '检查风扇'], commands: ['nvidia-smi -q | grep temp'], refs: [] },
+            54: { name: 'AUX_POWER', desc: '辅助电源未连接', severity: 'critical', causes: ['电源线未接', '功率不足'], solutions: ['连接6pin/8pin电源线'], commands: ['nvidia-smi -q | grep power'], refs: [] },
+            57: { name: 'FB_LINK_FAIL', desc: '显存链接失败', severity: 'critical', causes: ['显存接触不良', '显存故障'], solutions: ['重新安装GPU', '可能是硬件故障'], commands: [], refs: [] },
+            58: { name: 'FB_MEM_ERROR', desc: '显存错误', severity: 'critical', causes: ['显存芯片损坏'], solutions: ['需要更换GPU'], commands: [], refs: [] },
+            62: { name: 'PMU_HALT', desc: 'PMU停止', severity: 'critical', causes: ['固件问题', '电源故障'], solutions: ['重启', '更新固件'], commands: ['reboot'], refs: [] },
+            63: { name: 'MEMORY_RETIREMENT', desc: '内存页面退役', severity: 'info', causes: ['ECC错误导致退役'], solutions: ['监控ECC计数'], commands: ['nvidia-smi -q | grep Retired'], refs: [] },
+            74: { name: 'NVLINK_ERROR', desc: 'NVLink错误', severity: 'critical', causes: ['NVLink连接问题'], solutions: ['检查NVLink连接线'], commands: ['nvidia-smi nvlink'], refs: [] },
+            79: { name: 'GPU_OFF_BUS', desc: 'GPU掉出总线', severity: 'critical', causes: ['PCIe故障', 'GPU硬件问题'], solutions: ['重新插拔', '检查PCIe', '可能需要更换'], commands: ['lspci | grep nvidia'], refs: [] },
+            92: { name: 'EXCESSIVE_SBIT', desc: '过多ECC中断', severity: 'warning', causes: ['显存开始老化'], solutions: ['监控错误趋势'], commands: ['nvidia-smi -q | grep ECC'], refs: [] }
+        };
+
+        document.getElementById('logFile').addEventListener('change', function(e) {
+            if (e.target.files.length > 0) uploadFile(e.target.files[0]);
+        });
+
+        function uploadFile(file) {
+            const formData = new FormData();
+            formData.append('file', file);
+            showLoading();
+            fetch('/analyze', { method: 'POST', body: formData })
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) { alert('Error: ' + data.error); hideLoading(); }
+                else displayResults(data);
+            })
+            .catch(err => { alert('Upload failed: ' + err); hideLoading(); });
+        }
+
+        function loadDemo() {
+            showLoading();
+            fetch('/demo')
+            .then(r => r.json())
+            .then(data => {
+                if (data.error) { alert('Error: ' + data.error); }
+                else displayResults(data);
+            })
+            .catch(err => { alert('Demo failed: ' + err); hideLoading(); });
+        }
+
+        function displayResults(data) {
+            hideLoading();
+            document.getElementById('results').style.display = 'block';
+            
+            const gpu = data.gpu_info;
+            const health = data.health;
+            
+            renderBasicInfo(gpu.basic_info);
+            renderMemInfo(gpu.memory);
+            renderPciInfo(gpu.pci_info);
+            renderHealth(health);
+            
+            analyzeBackendData(data);
+            renderSummary();
+            renderIssuesList();
+            renderLogViewer();
+        }
+
+        function analyzeBackendData(data) {
+            logData.allIssues = [];
+            
+            // Process XID errors from backend
+            if (data.xid_analysis?.errors) {
+                data.xid_analysis.errors.forEach(err => {
+                    logData.allIssues.push({
+                        type: 'xid',
+                        lineNum: 1,
+                        line: err.line || '',
+                        code: err.code,
+                        title: `XID ${err.code}: ${err.name}`,
+                        desc: err.description,
+                        severity: err.severity,
+                        causes: [err.description],
+                        solutions: [err.resolution],
+                        commands: [],
+                        refs: []
+                    });
+                });
+            }
+            
+            // Process NVRM warnings
+            if (data.xid_analysis?.nvrm_warnings) {
+                data.xid_analysis.nvrm_warnings.forEach(w => {
+                    logData.allIssues.push({
+                        type: 'nvrm',
+                        lineNum: 1,
+                        line: w,
+                        title: '驱动问题',
+                        desc: w,
+                        severity: 'critical',
+                        causes: ['客户端与内核模块版本不同', '驱动安装不完整'],
+                        solutions: ['卸载所有nvidia驱动', '重新安装匹配版本'],
+                        commands: ['sudo apt-get remove --purge nvidia-*'],
+                        refs: [{t:'NVIDIA驱动指南',u:'https://docs.nvidia.com/deploy/index.html'}]
+                    });
+                });
+            }
+            
+            // Store original log lines if available
+            if (data.raw_log) {
+                logData.lines = data.raw_log.split('\n');
+            } else {
+                logData.lines = [];
+            }
+        }
+
+        function renderBasicInfo(info) {
+            document.getElementById('basicInfo').innerHTML = `
+                <div class="info-card"><h4>GPU型号</h4><div class="info-item"><span class="info-value">${info.product_name || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>驱动版本</h4><div class="info-item"><span class="info-value">${info.driver_version || 'N/A'}</span></div></div>
+            `;
+        }
+
+        function renderMemInfo(mem) {
+            document.getElementById('memInfo').innerHTML = `
+                <div class="info-card"><h4>总显存</h4><div class="info-item"><span class="info-value">${mem.total || 'N/A'} MiB</span></div></div>
+                <div class="info-card"><h4>已用/可用</h4><div class="info-item"><span class="info-value">${mem.used || 'N/A'} / ${mem.free || 'N/A'}</span></div></div>
+            `;
+        }
+
+        function renderPciInfo(pci) {
+            document.getElementById('pciInfo').innerHTML = `
+                <div class="info-card"><h4>PCIe代际</h4><div class="info-item"><span class="info-value">Gen${pci.pcie_gen_current || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>链路宽度</h4><div class="info-item"><span class="info-value">${pci.link_width_current || 'N/A'}</span></div></div>
+            `;
+        }
+
+        function renderHealth(health) {
+            const temp = health.temperature?.current || 'N/A';
+            const perf = health.performance?.state || 'N/A';
+            const fan = health.fan?.speed || 'N/A';
+            
+            document.getElementById('healthGrid').innerHTML = `
+                <div class="health-item"><div class="health-icon">🌡️</div><div class="health-value">${temp}°C</div><div class="health-label">温度</div></div>
+                <div class="health-item"><div class="health-icon">🚀</div><div class="health-value">${perf}</div><div class="health-label">状态</div></div>
+                <div class="health-item"><div class="health-icon">🌀</div><div class="health-value">${fan}</div><div class="health-label">风扇</div></div>
+            `;
+        }
+
+        function renderSummary() {
+            const critical = logData.allIssues.filter(i => i.severity === 'critical').length;
+            const warning = logData.allIssues.filter(i => i.severity === 'warning').length;
+            const info = logData.allIssues.filter(i => i.severity === 'info').length;
+            
+            document.getElementById('summaryCount').innerHTML = `
+                ${critical > 0 ? `<span class="count-badge" style="background:#ef4444;color:white">严重 ${critical}</span>` : ''}
+                ${warning > 0 ? `<span class="count-badge" style="background:#f59e0b;color:#1a1a2e">警告 ${warning}</span>` : ''}
+                ${info > 0 ? `<span class="count-badge" style="background:#3b82f6;color:white">信息 ${info}</span>` : ''}
+                ${logData.allIssues.length === 0 ? `<span class="count-badge" style="background:#10b981;color:white">未发现问题</span>` : ''}
+            `;
+        }
+
+        function renderLogViewer() {
+            if (logData.lines.length === 0) {
+                document.getElementById('logContent').innerHTML = '<div style="padding:20px;text-align:center;color:#6b7280">日志内容不可用</div>';
+                return;
+            }
+            
+            document.getElementById('logStats').textContent = `共 ${logData.lines.length} 行`;
+            
+            const html = logData.lines.map((line, idx) => {
+                let cls = 'log-line';
+                const lower = line.toLowerCase();
+                if (lower.includes('error') || lower.includes('fail')) cls += ' error';
+                else if (lower.includes('warning') || lower.includes('warn')) cls += ' warning';
+                
+                return `<div class="${cls}" id="line-${idx+1}"><span class="log-line-num">${String(idx+1).padStart(5)}|</span>${escapeHtml(line)}</div>`;
+            }).join('');
+            
+            document.getElementById('logContent').innerHTML = html;
+        }
+
+        function renderIssuesList() {
+            const filtered = currentFilter === 'all' ? logData.allIssues : logData.allIssues.filter(i => i.severity === currentFilter);
+            
+            if (filtered.length === 0) {
+                document.getElementById('issuesList').innerHTML = '<div class="no-issues">未发现相关问题</div>';
+                return;
+            }
+            
+            const html = filtered.map((issue, idx) => `
+                <div class="issue-item ${issue.severity}" onclick="selectIssue(${issue.lineNum}, ${idx})">
+                    <div class="issue-header">
+                        <span class="issue-badge issue-${issue.severity}">${issue.severity.toUpperCase()}</span>
+                        <span class="issue-line">${issue.code ? 'XID ' + issue.code : ''}</span>
+                    </div>
+                    <div class="issue-title">${escapeHtml(issue.title)}</div>
+                    <div class="issue-desc">${escapeHtml(issue.desc?.substring(0, 50) || '')}</div>
+                </div>
+            `).join('');
+            
+            document.getElementById('issuesList').innerHTML = html;
+        }
+
+        function filterIssues(type) {
+            currentFilter = type;
+            document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.filter-${type}`).classList.add('active');
+            renderIssuesList();
+        }
+
+        function selectIssue(lineNum, idx) {
+            document.querySelectorAll('.log-line').forEach(el => el.classList.remove('highlight'));
+            
+            if (lineNum > 0 && lineNum <= logData.lines.length) {
+                const lineEl = document.getElementById(`line-${lineNum}`);
+                if (lineEl) {
+                    lineEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                    lineEl.classList.add('highlight');
+                }
+            }
+            
+            document.querySelectorAll('.issue-item').forEach((el, i) => {
+                el.classList.toggle('active', i === idx);
+            });
+            
+            const issue = logData.allIssues[idx];
+            showDetail(issue);
+        }
+
+        function showDetail(issue) {
+            const panel = document.getElementById('detailPanel');
+            panel.classList.add('show');
+            
+            let html = `
+                <div class="detail-section">
+                    <h4>问题: ${escapeHtml(issue.title)}</h4>
+                    <div style="font-size:0.8rem;color:#9ca3af">${escapeHtml(issue.desc || '')}</div>
+                </div>
+            `;
+            
+            if (issue.causes?.length) {
+                html += `<div class="cause-box"><h4>🔍 可能原因</h4><ul>${issue.causes.map(c => `<li>${c}</li>`).join('')}</ul></div>`;
+            }
+            
+            if (issue.solutions?.length) {
+                html += `<div class="solution-box"><h4>💡 解决方案</h4><ul>${issue.solutions.map(s => `<li>${s}</li>`).join('')}</ul></div>`;
+            }
+            
+            document.getElementById('detailContent').innerHTML = html;
+        }
+
+        function closeDetail() {
+            document.getElementById('detailPanel').classList.remove('show');
+        }
+
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function showLoading() {
+            document.getElementById('loading').style.display = 'block';
+            document.getElementById('results').style.display = 'none';
+        }
+        function hideLoading() {
+            document.getElementById('loading').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
