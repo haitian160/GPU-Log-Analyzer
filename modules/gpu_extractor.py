@@ -23,37 +23,53 @@ class GPUExtractor:
         """Extract host system information"""
         info = {}
         
-        patterns = {
-            'system_version': r'(Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|Windows).*?(?:Linux|Windows)',
-            'kernel_version': r'Linux version (\S+)',
-            'os_name': r'(?:Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|Windows)',
-            'hostname': r'Kernel command line:.*?(?:hostname=(\S+))?|(?:NVSMI LOG.*?)^(.+)$',
-            'machine': r'Machine type:\s*(.+)',
-            'system_serial': r'System Serial\s*:\s*(.+)',
-            'bios_version': r'BIOS Version\s*:\s*(.+)',
-            'bios_vendor': r'BIOS Vendor\s*:\s*(.+)',
-        }
-        
+        # Kernel version
         kernel_match = re.search(r'Linux version (\S+)', self.content)
         if kernel_match:
             info['kernel_version'] = kernel_match.group(1).strip()
         
-        os_match = re.search(r'(Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|SUSE)(?: Linux)? ([\d.]+)', self.content)
+        # OS name and version
+        os_match = re.search(r'(Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|SUSE|Gentoo)(?: Linux)? release ([\d.]+)', self.content)
         if os_match:
             info['os_name'] = os_match.group(1).strip()
             info['os_version'] = os_match.group(2).strip()
+        else:
+            os_name_match = re.search(r'(Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|SUSE|Gentoo)', self.content)
+            if os_name_match:
+                info['os_name'] = os_name_match.group(1).strip()
         
-        machine_match = re.search(r'Machine type:\s*(.+)', self.content)
-        if machine_match:
-            info['machine'] = machine_match.group(1).strip()
+        # Hostname
+        hostname_match = re.search(r'uname:\s+Linux\s+(\S+)', self.content)
+        if hostname_match:
+            info['hostname'] = hostname_match.group(1).strip()
         
-        sys_serial = re.search(r'System Serial\s*:\s*(.+)', self.content)
-        if sys_serial:
-            info['system_serial'] = sys_serial.group(1).strip()
+        # CPU info
+        cpu_match = re.search(r'Intel.*?Core.*?i[0-9]-([0-9]+[A-Z]?[0-9]+[A-Z]?)\s+CPU', self.content)
+        if cpu_match:
+            info['cpu_model'] = f"Intel Core i{cpu_match.group(1)}"
         
+        # DMIDECODE - System Information
+        dmidecode_match = re.search(r'System Information\n.*?Manufacturer:\s*(.+?)\n.*?Product Name:\s*(.+?)\n.*?Serial Number:\s*(.+?)(?:\n|$)', self.content, re.DOTALL)
+        if dmidecode_match:
+            info['system_manufacturer'] = dmidecode_match.group(1).strip()
+            info['system_product'] = dmidecode_match.group(2).strip()
+            system_serial = dmidecode_match.group(3).strip()
+            if system_serial and system_serial != 'Not Applicable' and system_serial != 'None':
+                info['system_serial'] = system_serial
+        
+        # BIOS info
         bios_v = re.search(r'BIOS Version\s*:\s*(.+)', self.content)
         if bios_v:
             info['bios_version'] = bios_v.group(1).strip()
+        
+        bios_vendor = re.search(r'BIOS Vendor\s*:\s*(.+)', self.content)
+        if bios_vendor:
+            info['bios_vendor'] = bios_vendor.group(1).strip()
+        
+        # Machine type
+        machine_match = re.search(r'Machine type:\s*(.+)', self.content)
+        if machine_match:
+            info['machine_type'] = machine_match.group(1).strip()
         
         bios_vendor = re.search(r'BIOS Vendor\s*:\s*(.+)', self.content)
         if bios_vendor:

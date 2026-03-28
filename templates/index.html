@@ -545,9 +545,13 @@
         function renderHostInfo(info) {
             const os = info.os_name ? `${info.os_name} ${info.os_version || ''}` : 'N/A';
             document.getElementById('hostInfo').innerHTML = `
+                <div class="info-card"><h4>主机名</h4><div class="info-item"><span class="info-value">${info.hostname || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>制造商</h4><div class="info-item"><span class="info-value">${info.system_manufacturer || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>产品型号</h4><div class="info-item"><span class="info-value">${info.system_product || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>序列号</h4><div class="info-item"><span class="info-value">${info.system_serial || 'N/A'}</span></div></div>
                 <div class="info-card"><h4>操作系统</h4><div class="info-item"><span class="info-value">${os}</span></div></div>
                 <div class="info-card"><h4>内核版本</h4><div class="info-item"><span class="info-value">${info.kernel_version || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>主机序列号</h4><div class="info-item"><span class="info-value">${info.system_serial || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>CPU型号</h4><div class="info-item"><span class="info-value">${info.cpu_model || 'N/A'}</span></div></div>
                 <div class="info-card"><h4>BIOS版本</h4><div class="info-item"><span class="info-value">${info.bios_version || 'N/A'}</span></div></div>
             `;
         }
