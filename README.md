@@ -1,39 +1,96 @@
 # GPU Log Analyzer
 
-#### 介绍
-{**以下是 Gitee 平台说明，您可以替换此简介**
-Gitee 是 OSCHINA 推出的基于 Git 的代码托管平台（同时支持 SVN）。专为开发者提供稳定、高效、安全的云端软件开发协作平台
-无论是个人、团队、或是企业，都能够用 Gitee 实现代码托管、项目管理、协作开发。企业项目请看 [https://gitee.com/enterprises](https://gitee.com/enterprises)}
+[English](./README.en.md) | 中文
 
-#### 软件架构
-软件架构说明
+NVIDIA GPU 日志分析工具 - 解析 nvidia-bug-report.log 文件，提取 GPU 硬件信息，分析 XID 错误并提供故障诊断建议。
 
+## 功能特性
 
-#### 安装教程
+- 📂 **日志解析** - 支持 ZIP、LOG、GZ 格式的日志文件
+- 🖥️ **GPU 信息提取** - 自动提取 GPU 型号、序列号、显存、驱动版本等
+- 🔍 **健康状态检查** - 温度、性能状态、ECC 错误、风扇速度等
+- ⚠️ **XID 错误分析** - 解析 XID 错误并提供专业诊断建议
+- 🌐 **Web 界面** - 现代化网页界面，操作简便
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 环境要求
 
-#### 使用说明
+- Python 3.8+
+- Flask
+- NVIDIA GPU（用于分析日志）
 
-1.  xxxx
-2.  xxxx
-3.  xxxx
+## 安装
 
-#### 参与贡献
+```bash
+# 克隆仓库
+git clone https://github.com/haitian160/GPU-Log-Analyzer.git
+cd GPU-Log-Analyzer
 
-1.  Fork 本仓库
-2.  新建 Feat_xxx 分支
-3.  提交代码
-4.  新建 Pull Request
+# 安装依赖
+pip install -r requirements.txt
+```
 
+## 使用方法
 
-#### 特技
+### 启动应用
 
-1.  使用 Readme\_XXX.md 来支持不同的语言，例如 Readme\_en.md, Readme\_zh.md
-2.  Gitee 官方博客 [blog.gitee.com](https://blog.gitee.com)
-3.  你可以 [https://gitee.com/explore](https://gitee.com/explore) 这个地址来了解 Gitee 上的优秀开源项目
-4.  [GVP](https://gitee.com/gvp) 全称是 Gitee 最有价值开源项目，是综合评定出的优秀开源项目
-5.  Gitee 官方提供的使用手册 [https://gitee.com/help](https://gitee.com/help)
-6.  Gitee 封面人物是一档用来展示 Gitee 会员风采的栏目 [https://gitee.com/gitee-stars/](https://gitee.com/gitee-stars/)
+```bash
+python app.py
+```
+
+服务启动后会自动打开浏览器访问 http://127.0.0.1:5000
+
+### 上传日志分析
+
+1. 访问 Web 界面
+2. 上传 `nvidia-bug-report.log.gz` 或 ZIP 格式的日志文件
+3. 点击"分析"按钮
+4. 查看 GPU 信息、XID 错误和健康状态
+
+### 打包为可执行文件
+
+```bash
+# Windows
+pyinstaller build_windows.bat
+
+# 或直接运行
+pyinstaller build.spec
+```
+
+打包完成后，可执行文件位于 `dist` 目录。
+
+## 项目结构
+
+```
+gpu-analyzer/
+├── app.py                 # Flask 主应用
+├── requirements.txt       # Python 依赖
+├── build.spec            # PyInstaller 配置文件
+├── modules/
+│   ├── log_parser.py     # 日志解析模块
+│   ├── gpu_extractor.py  # GPU 信息提取
+│   ├── xid_analyzer.py   # XID 错误分析
+│   └── health_checker.py # 健康状态检查
+├── static/               # 静态资源
+├── templates/            # HTML 模板
+└── uploads/              # 上传文件目录
+```
+
+## XID 错误类别
+
+| 类别 | 说明 | 严重程度 |
+|------|------|----------|
+| GPU_TIMEOUT | GPU 超时 | 高 |
+| ECC_ERROR | 显存 ECC 错误 | 严重 |
+| NVLINK_ERROR | NVLink 连接错误 | 高 |
+| FIFO_ERROR | FIFO 队列错误 | 中 |
+| THERMAL | 热节流/过热 | 中 |
+| POWER | 电源问题 | 高 |
+| PCIE | PCIe 连接问题 | 高 |
+
+## 许可证
+
+MIT License
+
+## 贡献
+
+欢迎提交 Issue 和 Pull Request！
