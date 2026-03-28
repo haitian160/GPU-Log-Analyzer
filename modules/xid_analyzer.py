@@ -310,19 +310,26 @@ class XIDAnalyzer:
         
         nvrm_warnings = self.extract_nvrm_warnings()
         if nvrm_warnings:
-            analyzed['nvrm_warnings'] = nvrm_warnings
+            analyzed['nvrm_warnings'] = [w['message'] for w in nvrm_warnings]
+            analyzed['nvrm_warnings_detail'] = nvrm_warnings
             for warning in nvrm_warnings:
-                analyzed['recommendations'].insert(0, f"⚠️ 驱动问题: {warning}")
+                analyzed['recommendations'].insert(0, f"⚠️ 驱动问题: {warning['message']}")
         
         return analyzed
     
-    def extract_nvrm_warnings(self) -> List[str]:
+    def extract_nvrm_warnings(self) -> List[Dict]:
         """Extract important NVRM warnings"""
         warnings = []
         
-        api_mismatch = re.findall(r'API mismatch.*?version\s+([0-9.]+)', self.content, re.IGNORECASE)
-        if api_mismatch:
-            warnings.append(f"检测到驱动版本不匹配 (API mismatch)")
+        lines = self.content.split('\n')
+        for i, line in enumerate(lines):
+            api_mismatch = re.search(r'API mismatch.*?version\s+([0-9.]+)', line, re.IGNORECASE)
+            if api_mismatch:
+                warnings.append({
+                    'line': line.strip(),
+                    'line_num': i + 1,
+                    'message': f"检测到驱动版本不匹配 (API mismatch)"
+                })
             
         return warnings
     

@@ -15,8 +15,55 @@ class GPUExtractor:
             'memory': self.extract_memory_info(),
             'pci_info': self.extract_pci_info(),
             'driver': self.extract_driver_info(),
-            'compute': self.extract_compute_info()
+            'compute': self.extract_compute_info(),
+            'host_info': self.extract_host_info()
         }
+    
+    def extract_host_info(self) -> Dict[str, str]:
+        """Extract host system information"""
+        info = {}
+        
+        patterns = {
+            'system_version': r'(Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|Windows).*?(?:Linux|Windows)',
+            'kernel_version': r'Linux version (\S+)',
+            'os_name': r'(?:Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|Windows)',
+            'hostname': r'Kernel command line:.*?(?:hostname=(\S+))?|(?:NVSMI LOG.*?)^(.+)$',
+            'machine': r'Machine type:\s*(.+)',
+            'system_serial': r'System Serial\s*:\s*(.+)',
+            'bios_version': r'BIOS Version\s*:\s*(.+)',
+            'bios_vendor': r'BIOS Vendor\s*:\s*(.+)',
+        }
+        
+        kernel_match = re.search(r'Linux version (\S+)', self.content)
+        if kernel_match:
+            info['kernel_version'] = kernel_match.group(1).strip()
+        
+        os_match = re.search(r'(Ubuntu|Debian|CentOS|Red Hat|Fedora|OpenSUSE|SUSE)(?: Linux)? ([\d.]+)', self.content)
+        if os_match:
+            info['os_name'] = os_match.group(1).strip()
+            info['os_version'] = os_match.group(2).strip()
+        
+        machine_match = re.search(r'Machine type:\s*(.+)', self.content)
+        if machine_match:
+            info['machine'] = machine_match.group(1).strip()
+        
+        sys_serial = re.search(r'System Serial\s*:\s*(.+)', self.content)
+        if sys_serial:
+            info['system_serial'] = sys_serial.group(1).strip()
+        
+        bios_v = re.search(r'BIOS Version\s*:\s*(.+)', self.content)
+        if bios_v:
+            info['bios_version'] = bios_v.group(1).strip()
+        
+        bios_vendor = re.search(r'BIOS Vendor\s*:\s*(.+)', self.content)
+        if bios_vendor:
+            info['bios_vendor'] = bios_vendor.group(1).strip()
+        
+        cpu_match = re.search(r'cpu model\s*:\s*(.+)', self.content, re.IGNORECASE)
+        if cpu_match:
+            info['cpu_model'] = cpu_match.group(1).strip()
+        
+        return info
     
     def extract_basic_info(self) -> Dict[str, str]:
         """Extract basic GPU info"""

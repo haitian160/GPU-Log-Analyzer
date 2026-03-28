@@ -9,6 +9,7 @@ a = Analysis(
     datas=[
         ('templates', 'templates'),
         ('modules', 'modules'),
+        ('static', 'static'),
     ],
     hiddenimports=[
         'flask',

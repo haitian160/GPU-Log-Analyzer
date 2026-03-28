@@ -183,10 +183,48 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 10px;
+            flex-wrap: wrap;
+            gap: 8px;
         }
         
         .log-header h3 { color: #00d4ff; font-size: 0.95rem; }
         .log-stats { font-size: 0.75rem; color: #9ca3af; }
+        
+        .log-controls {
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+        
+        .log-search {
+            background: rgba(0,0,0,0.4);
+            border: 1px solid rgba(255,255,255,0.1);
+            border-radius: 4px;
+            padding: 4px 10px;
+            color: #e4e4e7;
+            font-size: 0.75rem;
+            width: 150px;
+        }
+        
+        .log-search:focus {
+            outline: none;
+            border-color: #00d4ff;
+        }
+        
+        .log-filter-btn {
+            padding: 4px 10px;
+            border-radius: 4px;
+            font-size: 0.7rem;
+            cursor: pointer;
+            border: none;
+            font-weight: 600;
+        }
+        
+        .log-filter-all { background: #6b7280; color: white; }
+        .log-filter-error { background: #ef4444; color: white; }
+        .log-filter-warning { background: #f59e0b; color: #1a1a2e; }
+        .log-filter-info { background: #3b82f6; color: white; }
+        .log-filter-btn.active { box-shadow: 0 0 0 2px #fff; }
         
         .log-content {
             flex: 1;
@@ -211,6 +249,48 @@
         .log-line.error { color: #f87171; }
         .log-line.warning { color: #fbbf24; }
         .log-line.info { color: #60a5fa; }
+        .log-line.hidden { display: none; }
+        .log-line { cursor: pointer; }
+        
+        .search-results-panel {
+            background: rgba(0,0,0,0.5);
+            border-radius: 6px;
+            margin-bottom: 8px;
+            max-height: 150px;
+            overflow-y: auto;
+            display: none;
+        }
+        
+        .search-results-panel.show { display: block; }
+        
+        .search-result-row {
+            padding: 5px 10px;
+            font-size: 0.75rem;
+            font-family: 'Consolas', monospace;
+            cursor: pointer;
+            border-bottom: 1px solid rgba(255,255,255,0.05);
+            display: flex;
+        }
+        
+        .search-result-row:hover { background: rgba(0,212,255,0.2); }
+        
+        .search-result-row .line-num {
+            color: #00d4ff;
+            min-width: 50px;
+        }
+        
+        .search-result-row .line-text {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+        
+        .log-line .highlight-word {
+            background: #f59e0b;
+            color: #000;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
         
         .log-line-num {
             display: inline-block;
@@ -333,16 +413,16 @@
         <div class="results" id="results">
             <div class="top-section">
                 <div class="section">
+                    <h3>主机信息</h3>
+                    <div class="info-grid" id="hostInfo"></div>
+                </div>
+                <div class="section">
                     <h3>GPU 信息</h3>
                     <div class="info-grid" id="basicInfo"></div>
                 </div>
                 <div class="section">
                     <h3>显存信息</h3>
                     <div class="info-grid" id="memInfo"></div>
-                </div>
-                <div class="section">
-                    <h3>PCIe 状态</h3>
-                    <div class="info-grid" id="pciInfo"></div>
                 </div>
                 <div class="section">
                     <h3>健康状态</h3>
@@ -366,8 +446,16 @@
                 <div class="log-panel">
                     <div class="log-header">
                         <h3>📄 完整日志</h3>
-                        <span class="log-stats" id="logStats"></span>
+                        <div class="log-controls">
+                            <input type="text" class="log-search" id="logSearch" placeholder="搜索日志..." oninput="filterLog()">
+                            <button class="log-filter-btn log-filter-all active" onclick="setLogFilter('all')">全部</button>
+                            <button class="log-filter-btn log-filter-error" onclick="setLogFilter('error')">错误</button>
+                            <button class="log-filter-btn log-filter-warning" onclick="setLogFilter('warning')">警告</button>
+                            <button class="log-filter-btn log-filter-info" onclick="setLogFilter('info')">信息</button>
+                        </div>
                     </div>
+                    <div class="log-stats" id="logStats" style="margin-bottom:8px"></div>
+                    <div class="search-results-panel" id="searchResultsPanel"></div>
                     <div class="log-content" id="logContent"></div>
                 </div>
             </div>
@@ -440,10 +528,13 @@
             const gpu = data.gpu_info;
             const health = data.health;
             
+            renderHostInfo(gpu.host_info);
             renderBasicInfo(gpu.basic_info);
             renderMemInfo(gpu.memory);
-            renderPciInfo(gpu.pci_info);
             renderHealth(health);
+            
+            // 先设置日志行数据
+            logData.lines = data.raw_log ? data.raw_log.split('\n') : [];
             
             analyzeBackendData(data);
             renderSummary();
@@ -451,15 +542,41 @@
             renderLogViewer();
         }
 
+        function renderHostInfo(info) {
+            const os = info.os_name ? `${info.os_name} ${info.os_version || ''}` : 'N/A';
+            document.getElementById('hostInfo').innerHTML = `
+                <div class="info-card"><h4>操作系统</h4><div class="info-item"><span class="info-value">${os}</span></div></div>
+                <div class="info-card"><h4>内核版本</h4><div class="info-item"><span class="info-value">${info.kernel_version || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>主机序列号</h4><div class="info-item"><span class="info-value">${info.system_serial || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>BIOS版本</h4><div class="info-item"><span class="info-value">${info.bios_version || 'N/A'}</span></div></div>
+            `;
+        }
+
         function analyzeBackendData(data) {
             logData.allIssues = [];
+            logData.groupedIssues = {};
+            const lines = data.raw_log ? data.raw_log.split('\n') : [];
             
             // Process XID errors from backend
             if (data.xid_analysis?.errors) {
                 data.xid_analysis.errors.forEach(err => {
-                    logData.allIssues.push({
+                    // 找到日志中 XID 错误的实际行号 - 搜索更灵活
+                    let foundLineNum = 1;
+                    const code = err.code;
+                    if (code) {
+                        // 搜索 XID 错误码
+                        for (let i = 0; i < lines.length; i++) {
+                            if (lines[i].includes('NVRM') && lines[i].includes('Xid') && lines[i].includes(code)) {
+                                foundLineNum = i + 1;
+                                break;
+                            }
+                        }
+                    }
+                    
+                    const issue = {
                         type: 'xid',
-                        lineNum: 1,
+                        groupKey: 'xid_' + code,
+                        lineNum: foundLineNum,
                         line: err.line || '',
                         code: err.code,
                         title: `XID ${err.code}: ${err.name}`,
@@ -469,25 +586,49 @@
                         solutions: [err.resolution],
                         commands: [],
                         refs: []
-                    });
+                    };
+                    
+                    logData.allIssues.push(issue);
+                    
+                    // Group by type
+                    if (!logData.groupedIssues[issue.groupKey]) {
+                        logData.groupedIssues[issue.groupKey] = {
+                            title: issue.title,
+                            severity: issue.severity,
+                            issues: []
+                        };
+                    }
+                    logData.groupedIssues[issue.groupKey].issues.push(issue);
                 });
             }
             
-            // Process NVRM warnings
-            if (data.xid_analysis?.nvrm_warnings) {
-                data.xid_analysis.nvrm_warnings.forEach(w => {
-                    logData.allIssues.push({
+            // Process NVRM warnings - 使用后端返回的详细信息
+            if (data.xid_analysis?.nvrm_warnings_detail) {
+                data.xid_analysis.nvrm_warnings_detail.forEach(w => {
+                    const issue = {
                         type: 'nvrm',
-                        lineNum: 1,
-                        line: w,
+                        groupKey: 'nvrm_driver',
+                        lineNum: w.line_num || 1,
+                        line: w.line || '',
                         title: '驱动问题',
-                        desc: w,
+                        desc: w.message || w.line,
                         severity: 'critical',
                         causes: ['客户端与内核模块版本不同', '驱动安装不完整'],
                         solutions: ['卸载所有nvidia驱动', '重新安装匹配版本'],
                         commands: ['sudo apt-get remove --purge nvidia-*'],
                         refs: [{t:'NVIDIA驱动指南',u:'https://docs.nvidia.com/deploy/index.html'}]
-                    });
+                    };
+                    
+                    logData.allIssues.push(issue);
+                    
+                    if (!logData.groupedIssues[issue.groupKey]) {
+                        logData.groupedIssues[issue.groupKey] = {
+                            title: issue.title,
+                            severity: issue.severity,
+                            issues: []
+                        };
+                    }
+                    logData.groupedIssues[issue.groupKey].issues.push(issue);
                 });
             }
             
@@ -502,6 +643,8 @@
         function renderBasicInfo(info) {
             document.getElementById('basicInfo').innerHTML = `
                 <div class="info-card"><h4>GPU型号</h4><div class="info-item"><span class="info-value">${info.product_name || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>GPU序列号</h4><div class="info-item"><span class="info-value">${info.serial_number || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>VBIOS版本</h4><div class="info-item"><span class="info-value">${info.vbios_version || 'N/A'}</span></div></div>
                 <div class="info-card"><h4>驱动版本</h4><div class="info-item"><span class="info-value">${info.driver_version || 'N/A'}</span></div></div>
             `;
         }
@@ -545,46 +688,171 @@
             `;
         }
 
+        let currentLogFilter = 'all';
+        
         function renderLogViewer() {
             if (logData.lines.length === 0) {
                 document.getElementById('logContent').innerHTML = '<div style="padding:20px;text-align:center;color:#6b7280">日志内容不可用</div>';
                 return;
             }
             
-            document.getElementById('logStats').textContent = `共 ${logData.lines.length} 行`;
+            filterLog();
+        }
+        
+        function setLogFilter(type) {
+            currentLogFilter = type;
+            document.querySelectorAll('.log-filter-btn').forEach(b => b.classList.remove('active'));
+            document.querySelector(`.log-filter-${type}`).classList.add('active');
+            filterLog();
+        }
+        
+        function filterLog() {
+            const searchText = document.getElementById('logSearch').value.toLowerCase();
+            let visibleCount = 0;
+            
+            // 搜索结果面板
+            const panel = document.getElementById('searchResultsPanel');
+            if (searchText && logData.lines.length > 0) {
+                const matches = [];
+                logData.lines.forEach((line, idx) => {
+                    if (line.toLowerCase().includes(searchText)) {
+                        matches.push({ lineNum: idx + 1, text: line });
+                    }
+                });
+                
+                if (matches.length > 0) {
+                    panel.classList.add('show');
+                    panel.innerHTML = matches.slice(0, 50).map(m => {
+                        const highlighted = m.text.replace(new RegExp(`(${escapeRegex(searchText)})`, 'gi'), '<span style="background:#f59e0b;color:#000">$1</span>');
+                        return `<div class="search-result-row" onclick="jumpToLine(${m.lineNum})">
+                            <span class="line-num">${m.lineNum}</span>
+                            <span class="line-text">${highlighted.substring(0, 80)}</span>
+                        </div>`;
+                    }).join('');
+                    if (matches.length > 50) {
+                        panel.innerHTML += `<div style="padding:5px;color:#9ca3af;font-size:0.7rem">共 ${matches.length} 条匹配</div>`;
+                    }
+                } else {
+                    panel.classList.remove('show');
+                }
+            } else {
+                panel.classList.remove('show');
+            }
             
             const html = logData.lines.map((line, idx) => {
-                let cls = 'log-line';
                 const lower = line.toLowerCase();
-                if (lower.includes('error') || lower.includes('fail')) cls += ' error';
-                else if (lower.includes('warning') || lower.includes('warn')) cls += ' warning';
+                let filterType = 'normal';
                 
-                return `<div class="${cls}" id="line-${idx+1}"><span class="log-line-num">${String(idx+1).padStart(5)}|</span>${escapeHtml(line)}</div>`;
+                if (lower.includes('error') || lower.includes('fail') || lower.includes('err]')) {
+                    filterType = 'error';
+                } else if (lower.includes('warning') || lower.includes('warn') || lower.includes('[w]')) {
+                    filterType = 'warning';
+                } else if (lower.includes('info') || lower.includes('[i]')) {
+                    filterType = 'info';
+                }
+                
+                const matchesFilter = currentLogFilter === 'all' || filterType === currentLogFilter;
+                const matchesSearch = searchText === '' || lower.includes(searchText);
+                const isVisible = matchesFilter && matchesSearch;
+                
+                if (isVisible) visibleCount++;
+                
+                let cls = 'log-line' + (isVisible ? '' : ' hidden');
+                if (filterType === 'error') cls += ' error';
+                else if (filterType === 'warning') cls += ' warning';
+                else if (filterType === 'info') cls += ' info';
+                
+                // 高亮关键字
+                let displayLine = escapeHtml(line);
+                if (searchText) {
+                    displayLine = displayLine.replace(new RegExp(`(${escapeRegex(searchText)})`, 'gi'), '<span class="highlight-word">$1</span>');
+                }
+                
+                return `<div class="${cls}" id="line-${idx+1}" data-filter="${filterType}"><span class="log-line-num">${String(idx+1).padStart(5)}|</span>${displayLine}</div>`;
             }).join('');
             
             document.getElementById('logContent').innerHTML = html;
+            document.getElementById('logStats').textContent = `共 ${logData.lines.length} 行 | 显示 ${visibleCount} 行`;
         }
-
-        function renderIssuesList() {
-            const filtered = currentFilter === 'all' ? logData.allIssues : logData.allIssues.filter(i => i.severity === currentFilter);
+        
+        function jumpToLine(lineNum) {
+            console.log('jumpToLine:', lineNum);
+            const logLines = document.querySelectorAll('.log-line');
+            if (logLines.length === 0) {
+                return;
+            }
             
-            if (filtered.length === 0) {
+            // 显示上下30行
+            const contextBefore = Math.max(1, lineNum - 30);
+            const contextAfter = Math.min(logData.lines.length, lineNum + 30);
+            
+            // 隐藏所有行
+            logLines.forEach(el => el.classList.add('hidden'));
+            
+            // 显示上下文行
+            for (let i = contextBefore; i <= contextAfter; i++) {
+                const el = document.getElementById('line-' + i);
+                if (el) {
+                    el.classList.remove('hidden');
+                    if (i === lineNum) {
+                        el.classList.add('highlight');
+                    }
+                }
+            }
+            
+            // 滚动到目标行
+            const targetEl = document.getElementById('line-' + lineNum);
+            if (targetEl) {
+                targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }
+        }
+        
+        function escapeRegex(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+        
+        function renderIssuesList() {
+            const grouped = logData.groupedIssues;
+            const groupKeys = Object.keys(grouped);
+            
+            if (groupKeys.length === 0) {
                 document.getElementById('issuesList').innerHTML = '<div class="no-issues">未发现相关问题</div>';
                 return;
             }
             
-            const html = filtered.map((issue, idx) => `
-                <div class="issue-item ${issue.severity}" onclick="selectIssue(${issue.lineNum}, ${idx})">
-                    <div class="issue-header">
-                        <span class="issue-badge issue-${issue.severity}">${issue.severity.toUpperCase()}</span>
-                        <span class="issue-line">${issue.code ? 'XID ' + issue.code : ''}</span>
+            // 过滤分组
+            let filteredGroups = groupKeys;
+            if (currentFilter !== 'all') {
+                filteredGroups = groupKeys.filter(key => grouped[key].severity === currentFilter);
+            }
+            
+            const html = filteredGroups.map(key => {
+                const group = grouped[key];
+                const count = group.issues.length;
+                const firstIssue = group.issues[0];
+                const severity = group.severity;
+                
+                return `
+                    <div class="issue-item ${severity}" onclick="selectGroupedIssue('${key}')">
+                        <div class="issue-header">
+                            <span class="issue-badge issue-${severity}">${severity.toUpperCase()}</span>
+                            <span class="issue-line">${count > 1 ? 'x' + count : ''}</span>
+                        </div>
+                        <div class="issue-title">${escapeHtml(group.title)}</div>
+                        <div class="issue-desc">${escapeHtml(firstIssue.desc?.substring(0, 50) || '')}</div>
                     </div>
-                    <div class="issue-title">${escapeHtml(issue.title)}</div>
-                    <div class="issue-desc">${escapeHtml(issue.desc?.substring(0, 50) || '')}</div>
-                </div>
-            `).join('');
+                `;
+            }).join('');
             
             document.getElementById('issuesList').innerHTML = html;
+        }
+        
+        function selectGroupedIssue(groupKey) {
+            const group = logData.groupedIssues[groupKey];
+            if (group && group.issues.length > 0) {
+                // 跳转到第一个问题
+                jumpToLine(group.issues[0].lineNum);
+            }
         }
 
         function filterIssues(type) {
@@ -595,14 +863,9 @@
         }
 
         function selectIssue(lineNum, idx) {
-            document.querySelectorAll('.log-line').forEach(el => el.classList.remove('highlight'));
-            
+            // 跳转到对应行
             if (lineNum > 0 && lineNum <= logData.lines.length) {
-                const lineEl = document.getElementById(`line-${lineNum}`);
-                if (lineEl) {
-                    lineEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                    lineEl.classList.add('highlight');
-                }
+                jumpToLine(lineNum);
             }
             
             document.querySelectorAll('.issue-item').forEach((el, i) => {
