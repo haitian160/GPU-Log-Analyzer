@@ -12,13 +12,17 @@ class LogParser:
         self.lines = []
         
     def parse_file(self, file_path: str) -> str:
-        """Parse log file, support .log, .log.gz, .zip"""
+        """Parse log file, support .log, .log.gz, .zip, .tgz, .tar.gz"""
         ext = os.path.splitext(file_path)[1].lower()
         
         if ext == '.zip':
             return self._parse_zip(file_path)
         elif ext == '.gz':
-            return self._parse_gz(file_path)
+            # Check if it's actually a .tar.gz file
+            if file_path.lower().endswith('.tar.gz') or file_path.lower().endswith('.tgz'):
+                return self._parse_tgz(file_path)
+            else:
+                return self._parse_gz(file_path)
         else:
             return self._parse_plain(file_path)
     
@@ -55,6 +59,70 @@ class LogParser:
                 self.content = content
                 self.lines = content.split('\n')
                 return content
+
+    def _parse_tgz(self, tgz_path: str) -> str:
+        """Extract and parse TGZ file"""
+        import tarfile
+        import gzip
+        try:
+            with tarfile.open(tgz_path, 'r:gz') as tf:
+                # First, look for nvidia-bug-report.log files
+                for member in tf.getmembers():
+                    if member.isfile() and 'nvidia-bug-report' in member.name.lower():
+                        if member.name.endswith('.log'):
+                            f = tf.extractfile(member)
+                            if f:
+                                content = f.read().decode('utf-8', errors='ignore')
+                                self.content = content
+                                self.lines = content.split('\n')
+                                return content
+                        elif member.name.endswith('.log.gz'):
+                            f = tf.extractfile(member)
+                            if f:
+                                # Decompress the gzipped file
+                                try:
+                                    compressed_content = f.read()
+                                    content = gzip.decompress(compressed_content).decode('utf-8', errors='ignore')
+                                    self.content = content
+                                    self.lines = content.split('\n')
+                                    return content
+                                except:
+                                    # If gzip decompression fails, try reading as plain text
+                                    f.seek(0)  # Reset file pointer to beginning
+                                    content = f.read().decode('utf-8', errors='ignore')
+                                    self.content = content
+                                    self.lines = content.split('\n')
+                                    return content
+                # If no specific nvidia-bug-report log found, look for any .log or .log.gz files
+                for member in tf.getmembers():
+                    if member.isfile():
+                        if member.name.endswith('.log'):
+                            f = tf.extractfile(member)
+                            if f:
+                                content = f.read().decode('utf-8', errors='ignore')
+                                self.content = content
+                                self.lines = content.split('\n')
+                                return content
+                        elif member.name.endswith('.log.gz'):
+                            f = tf.extractfile(member)
+                            if f:
+                                # Decompress the gzipped file
+                                try:
+                                    compressed_content = f.read()
+                                    content = gzip.decompress(compressed_content).decode('utf-8', errors='ignore')
+                                    self.content = content
+                                    self.lines = content.split('\n')
+                                    return content
+                                except:
+                                    # If gzip decompression fails, try reading as plain text
+                                    f.seek(0)  # Reset file pointer to beginning
+                                    content = f.read().decode('utf-8', errors='ignore')
+                                    self.content = content
+                                    self.lines = content.split('\n')
+                                    return content
+            raise ValueError("No log file found in TGZ")
+        except tarfile.TarError as e:
+            raise ValueError(f"Failed to extract TGZ file: {str(e)}")
     
     def _parse_plain(self, log_path: str) -> str:
         """Parse plain text file"""

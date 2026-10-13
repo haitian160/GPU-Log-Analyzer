@@ -14,7 +14,7 @@ from modules.health_checker import HealthChecker
 
 app = Flask(__name__)
 app.config['UPLOAD_FOLDER'] = 'uploads'
-app.config['MAX_CONTENT_LENGTH'] = 50 * 1024 * 1024
+app.config['MAX_CONTENT_LENGTH'] = 200 * 1024 * 1024
 
 os.makedirs(app.config['UPLOAD_FOLDER'], exist_ok=True)
 
@@ -65,7 +65,7 @@ def analyze():
 
 @app.route('/demo', methods=['GET'])
 def demo():
-    demo_log_path = '/home/julian/nvidia-bug-report.log.gz'
+    demo_log_path = '/home/julian/nvidia-bug-report-20260124052559.zip'
     
     if os.path.exists(demo_log_path):
         try:

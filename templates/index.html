@@ -84,6 +84,118 @@
         .health-icon { font-size: 1rem; }
         .health-value { font-size: 0.9rem; font-weight: bold; }
         .health-label { color: #9ca3af; font-size: 0.7rem; }
+        .health-value.normal { color: #10b981; }
+        .health-value.warning { color: #f59e0b; }
+        .health-value.critical { color: #ef4444; }
+        .health-value.unknown { color: #9ca3af; }
+        
+        .gpu-cards {
+            display: grid;
+            gap: 12px;
+            margin-bottom: 12px;
+        }
+        .gpu-card {
+            background: rgba(255,255,255,0.05);
+            border-radius: 10px;
+            padding: 15px;
+            border-left: 4px solid #7b2ff7;
+        }
+        .gpu-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+            cursor: pointer;
+            user-select: none;
+        }
+        .gpu-card-header:hover {
+            background: rgba(255,255,255,0.03);
+            border-radius: 6px;
+            margin: -4px -4px 8px -4px;
+            padding: 4px 8px 12px 8px;
+        }
+        .gpu-card-title {
+            font-size: 1rem;
+            font-weight: 600;
+            color: #00d4ff;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .gpu-card-toggle {
+            font-size: 0.8rem;
+            color: #9ca3af;
+            transition: transform 0.2s;
+        }
+        .gpu-card.collapsed .gpu-card-toggle {
+            transform: rotate(-90deg);
+        }
+        .gpu-card-badge {
+            padding: 3px 10px;
+            border-radius: 12px;
+            font-size: 0.75rem;
+            font-weight: 600;
+        }
+        .gpu-card-badge.normal { background: #10b981; color: white; }
+        .gpu-card-badge.warning { background: #f59e0b; color: #1a1a2e; }
+        .gpu-card-badge.critical { background: #ef4444; color: white; }
+        .gpu-card-badge.unknown { background: #6b7280; color: white; }
+        .gpu-card-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 10px;
+            transition: max-height 0.3s ease-out, opacity 0.3s ease-out;
+            overflow: hidden;
+        }
+        .gpu-card.collapsed .gpu-card-grid {
+            max-height: 0;
+            opacity: 0;
+            margin: 0;
+            padding: 0;
+        }
+        .gpu-info-group {
+            background: rgba(0,0,0,0.3);
+            border-radius: 8px;
+            padding: 10px;
+        }
+        .gpu-info-group h5 {
+            color: #7b2ff7;
+            font-size: 0.75rem;
+            margin-bottom: 8px;
+            text-transform: uppercase;
+        }
+        .gpu-info-row {
+            display: flex;
+            justify-content: space-between;
+            padding: 3px 0;
+            font-size: 0.8rem;
+            gap: 8px;
+        }
+        .gpu-info-row .label { color: #9ca3af; }
+        .gpu-info-row .value { color: #e4e4e7; font-weight: 500; text-align: right; }
+        .gpu-info-row .value.bad { color: #ef4444; font-weight: 700; }
+        .gpu-info-row .value.warn { color: #f59e0b; font-weight: 700; }
+        .gpu-info-row .value.good { color: #10b981; }
+        .gpu-sub-title {
+            color: #6b7280;
+            font-size: 0.68rem;
+            margin: 6px 0 2px;
+            padding-top: 4px;
+            border-top: 1px dashed rgba(255,255,255,0.08);
+        }
+        .gpu-status-line {
+            margin-top: 6px;
+            padding: 4px 6px;
+            border-radius: 4px;
+            font-size: 0.72rem;
+            line-height: 1.5;
+        }
+        .gpu-status-line.normal { background: rgba(16,185,129,0.15); color: #10b981; }
+        .gpu-status-line.warning { background: rgba(245,158,11,0.15); color: #f59e0b; }
+        .gpu-status-line.critical { background: rgba(239,68,68,0.15); color: #ef4444; }
+        .gpu-status-line.unknown { background: rgba(107,114,128,0.15); color: #9ca3af; }
         
         .main-content {
             display: grid;
@@ -417,18 +529,27 @@
                     <div class="info-grid" id="hostInfo"></div>
                 </div>
                 <div class="section">
-                    <h3>GPU 信息</h3>
-                    <div class="info-grid" id="basicInfo"></div>
+                    <h3>驱动信息</h3>
+                    <div class="info-grid" id="driverInfo"></div>
                 </div>
                 <div class="section">
-                    <h3>显存信息</h3>
-                    <div class="info-grid" id="memInfo"></div>
+                    <h3>GPU 概览</h3>
+                    <div class="info-grid" id="gpuOverview"></div>
                 </div>
                 <div class="section">
                     <h3>健康状态</h3>
                     <div class="health-grid" id="healthGrid"></div>
                 </div>
             </div>
+            
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+                <h3 style="color:#00d4ff;margin:0">GPU 详细信息</h3>
+                <div style="display:flex;gap:8px">
+                    <button onclick="expandAllGpus()" style="background:rgba(0,212,255,0.2);border:1px solid #00d4ff;color:#00d4ff;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:0.75rem">展开全部</button>
+                    <button onclick="collapseAllGpus()" style="background:rgba(255,255,255,0.1);border:1px solid #6b7280;color:#9ca3af;padding:4px 12px;border-radius:4px;cursor:pointer;font-size:0.75rem">折叠全部</button>
+                </div>
+            </div>
+            <div class="gpu-cards" id="gpuCards"></div>
             
             <div class="main-content">
                 <div class="issues-panel">
@@ -501,8 +622,12 @@
             const formData = new FormData();
             formData.append('file', file);
             showLoading();
-            fetch('/analyze', { method: 'POST', body: formData })
-            .then(r => r.json())
+            const t = Date.now();
+            fetch('/analyze?t=' + t, { method: 'POST', body: formData })
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
                 if (data.error) { alert('Error: ' + data.error); hideLoading(); }
                 else displayResults(data);
@@ -512,8 +637,11 @@
 
         function loadDemo() {
             showLoading();
-            fetch('/demo')
-            .then(r => r.json())
+            fetch('/demo?t=' + Date.now())
+            .then(r => {
+                if (!r.ok) throw new Error('HTTP ' + r.status);
+                return r.json();
+            })
             .then(data => {
                 if (data.error) { alert('Error: ' + data.error); }
                 else displayResults(data);
@@ -525,13 +653,15 @@
             hideLoading();
             document.getElementById('results').style.display = 'block';
             
-            const gpu = data.gpu_info;
+            const gpu_info = data.gpu_info;
             const health = data.health;
             
-            renderHostInfo(gpu.host_info);
-            renderBasicInfo(gpu.basic_info, gpu.driver, health);
-            renderMemInfo(gpu.memory);
+            renderHostInfo(gpu_info.host_info);
+            renderDriverInfo(gpu_info.driver);
+            renderGpuOverview(gpu_info);
             renderHealth(health);
+            
+            renderGpuCards(gpu_info.gpus, health);
             
             // 先设置日志行数据
             logData.lines = data.raw_log ? data.raw_log.split('\n') : [];
@@ -554,6 +684,296 @@
                 <div class="info-card"><h4>CPU型号</h4><div class="info-item"><span class="info-value">${info.cpu_model || 'N/A'}</span></div></div>
                 <div class="info-card"><h4>BIOS版本</h4><div class="info-item"><span class="info-value">${info.bios_version || 'N/A'}</span></div></div>
             `;
+        }
+        
+        function renderDriverInfo(driver) {
+            document.getElementById('driverInfo').innerHTML = `
+                <div class="info-card"><h4>驱动版本</h4><div class="info-item"><span class="info-value">${driver?.driver_version || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>CUDA版本</h4><div class="info-item"><span class="info-value">${driver?.cuda_version || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>采集时间</h4><div class="info-item"><span class="info-value">${driver?.timestamp || 'N/A'}</span></div></div>
+            `;
+        }
+        
+        function renderGpuOverview(gpu_info) {
+            document.getElementById('gpuOverview').innerHTML = `
+                <div class="info-card"><h4>GPU数量</h4><div class="info-item"><span class="info-value">${gpu_info.gpu_count || 1}</span></div></div>
+                <div class="info-card"><h4>GPU型号</h4><div class="info-item"><span class="info-value">${gpu_info.gpus?.[0]?.basic_info?.product_name || 'N/A'}</span></div></div>
+                <div class="info-card"><h4>总显存</h4><div class="info-item"><span class="info-value">${gpu_info.gpus?.[0]?.memory?.total || 'N/A'} MiB</span></div></div>
+                <div class="info-card"><h4>显存使用</h4><div class="info-item"><span class="info-value">${gpu_info.gpus?.[0]?.memory?.used || 'N/A'} / ${gpu_info.gpus?.[0]?.memory?.free || 'N/A'}</span></div></div>
+            `;
+        }
+        
+        function renderGpuCards(gpus, health) {
+            if (!gpus || gpus.length === 0) {
+                document.getElementById('gpuCards').innerHTML = '';
+                return;
+            }
+            
+            const html = gpus.map((gpu, idx) => {
+                const basic = gpu.basic_info || {};
+                const mem = gpu.memory || {};
+                const pci = gpu.pci_info || {};
+                const link = gpu.pcie_link || {};
+                const compute = gpu.compute || {};
+                const thermal = gpu.thermal || {};
+                const power = gpu.power || {};
+                const ecc = gpu.ecc || {};
+                
+                const status = getGpuStatus(gpu, health);
+                
+                return `
+                    <div class="gpu-card" id="gpuCard${idx}">
+                        <div class="gpu-card-header" onclick="toggleGpuCard(${idx})">
+                            <span class="gpu-card-title">
+                                <span class="gpu-card-toggle">▼</span>
+                                GPU ${idx}: ${basic.product_name || 'Unknown'}
+                            </span>
+                            <span class="gpu-card-badge ${status}">${getStatusText(status)}</span>
+                        </div>
+                        <div class="gpu-card-grid">
+                            <div class="gpu-info-group">
+                                <h5>基本信息</h5>
+                                <div class="gpu-info-row"><span class="label">产品品牌</span><span class="value">${basic.product_brand || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">序列号</span><span class="value">${basic.serial_number || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">VBIOS</span><span class="value">${basic.vbios_version || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">UUID</span><span class="value">${(basic.gpu_uuid || 'N/A').substring(0, 20)}...</span></div>
+                            </div>
+                            <div class="gpu-info-group">
+                                <h5>显存信息</h5>
+                                <div class="gpu-info-row"><span class="label">总显存</span><span class="value">${mem.total || 'N/A'} MiB</span></div>
+                                <div class="gpu-info-row"><span class="label">已用</span><span class="value">${mem.used || 'N/A'} MiB</span></div>
+                                <div class="gpu-info-row"><span class="label">可用</span><span class="value">${mem.free || 'N/A'} MiB</span></div>
+                                <div class="gpu-info-row"><span class="label">使用率</span><span class="value">${calcUsage(mem.used, mem.total)}%</span></div>
+                            </div>
+                            ${renderPcieLinkGroup(pci, link)}
+                            ${renderEccGroup(ecc)}
+                            <div class="gpu-info-group">
+                                <h5>性能状态</h5>
+                                <div class="gpu-info-row"><span class="label">性能状态</span><span class="value">${compute.performance_state || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">GPU利用率</span><span class="value">${compute.utilization_gpu || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">显存利用率</span><span class="value">${compute.utilization_memory || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">编码器</span><span class="value">${compute.utilization_encoder || 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">解码器</span><span class="value">${compute.utilization_decoder || 'N/A'}</span></div>
+                            </div>
+                            <div class="gpu-info-group">
+                                <h5>温度与散热</h5>
+                                <div class="gpu-info-row"><span class="label">当前温度</span><span class="value">${thermal.current_temp ?? 'N/A'}°C</span></div>
+                                <div class="gpu-info-row"><span class="label">显存温度</span><span class="value">${thermal.memory_temp ?? 'N/A'}°C</span></div>
+                                <div class="gpu-info-row"><span class="label">降频温度</span><span class="value">${thermal.slowdown_temp ?? 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">关机温度</span><span class="value">${thermal.shutdown_temp ?? 'N/A'}</span></div>
+                                <div class="gpu-info-row"><span class="label">风扇速度</span><span class="value">${thermal.fan_speed || 'N/A'}</span></div>
+                            </div>
+                            <div class="gpu-info-group">
+                                <h5>功率</h5>
+                                <div class="gpu-info-row"><span class="label">功率限制</span><span class="value">${power.power_limit || 'N/A'} W</span></div>
+                                <div class="gpu-info-row"><span class="label">平均功率</span><span class="value">${power.power_draw || 'N/A'} W</span></div>
+                                <div class="gpu-info-row"><span class="label">瞬时功率</span><span class="value">${power.instantaneous_power_draw || 'N/A'} W</span></div>
+                                <div class="gpu-info-row"><span class="label">默认限制</span><span class="value">${power.default_power_limit || 'N/A'} W</span></div>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            document.getElementById('gpuCards').innerHTML = html;
+        }
+        
+        function renderPcieLinkGroup(pci, link) {
+            const toNum = (v) => { const n = parseInt(String(v ?? '').replace(/[^\d-]/g, '')); return isNaN(n) ? null : n; };
+            const gen = toNum(link.pcie_gen_current);
+            const genMax = toNum(link.pcie_gen_max);
+            const genClass = (genMax && gen && gen < genMax) ? 'warn' : '';
+            const width = toNum(link.link_width_current);
+            const widthMax = toNum(link.link_width_max);
+            const widthClass = (widthMax && width && width < widthMax) ? 'warn' : '';
+            const bw = link.current_bandwidth_text || 'N/A';
+            const bwMax = link.max_bandwidth_text;
+            const replays = toNum(link.replays_since_reset);
+            const rollovers = toNum(link.replay_rollovers);
+            const status = link.status || 'unknown';
+            const degraded = link.degraded_reasons || [];
+            
+            const row = (label, value, cls) => `<div class="gpu-info-row"><span class="label">${label}</span><span class="value ${cls || ''}">${value}</span></div>`;
+            
+            let html = `<div class="gpu-info-group">
+                            <h5>PCIe 链路带宽</h5>
+                            ${row('Bus ID', pci.bus_id || 'N/A')}
+                            ${row('代际 (当前/最大)', `${gen !== null ? 'Gen' + gen : 'N/A'} / ${genMax !== null ? 'Gen' + genMax : 'N/A'}`, genClass)}
+                            ${row('链路宽度 (当前/最大)', `${link.link_width_current || 'N/A'} / ${link.link_width_max || 'N/A'}`, widthClass)}
+                            ${row('有效带宽', bw + (bwMax && bwMax !== bw ? ' (最大 ' + bwMax + ')' : ''), status === 'normal' ? 'good' : status === 'critical' ? 'bad' : 'warn')}`;
+            
+            if (link.pcie_gen_device_current || link.pcie_gen_host_max) {
+                html += `<div class="gpu-sub-title">链路能力协商</div>`;
+                if (link.pcie_gen_device_max) html += row('设备支持代际', 'Gen' + link.pcie_gen_device_max);
+                if (link.pcie_gen_device_current) html += row('设备当前代际', 'Gen' + link.pcie_gen_device_current);
+                if (link.pcie_gen_host_max) html += row('Host 支持代际', 'Gen' + link.pcie_gen_host_max);
+            }
+            
+            html += `<div class="gpu-sub-title">链路错误与吞吐</div>`;
+            html += row('重传次数', replays ?? 0, (replays !== null && replays > 100) ? 'warn' : '');
+            html += row('重传计数翻转', rollovers ?? 0, (rollovers !== null && rollovers > 0) ? 'bad' : '');
+            if (link.tx_throughput) html += row('发送吞吐 (Tx)', link.tx_throughput);
+            if (link.rx_throughput) html += row('接收吞吐 (Rx)', link.rx_throughput);
+            
+            if (status !== 'unknown') {
+                const text = status === 'normal'
+                    ? '链路正常'
+                    : `${status === 'critical' ? '链路异常' : '链路降级/异常'}${degraded.length ? '：' + degraded.join('，') : ''}`;
+                html += `<div class="gpu-status-line ${status}">${text}</div>`;
+            }
+            
+            return html + '</div>';
+        }
+        
+        function renderEccGroup(ecc) {
+            const row = (label, value, cls) => `<div class="gpu-info-row"><span class="label">${label}</span><span class="value ${cls || ''}">${value}</span></div>`;
+            const cls = (v, uncorrectable) => {
+                const n = parseInt(v);
+                if (isNaN(n) || n === 0) return '';
+                return uncorrectable ? 'bad' : 'warn';
+            };
+            
+            const vol = ecc.volatile || {};
+            const agg = ecc.aggregate || {};
+            const retired = ecc.retired_pages || {};
+            const rows = [
+                ['SRAM 可纠正', 'sram_correctable', false],
+                ['SRAM 不可纠正(Parity)', 'sram_uncorrectable_parity', true],
+                ['SRAM 不可纠正(SEC-DED)', 'sram_uncorrectable_sec_ded', true],
+                ['DRAM 可纠正', 'dram_correctable', false],
+                ['DRAM 不可纠正', 'dram_uncorrectable', true],
+            ];
+            
+            const renderBucket = (bucket) => rows
+                .filter(([, key]) => bucket[key] !== undefined)
+                .map(([label, key, uncorrectable]) => row(label, bucket[key], cls(bucket[key], uncorrectable)))
+                .join('');
+            
+            let html = `<div class="gpu-info-group">
+                            <h5>ECC 错误计数</h5>`;
+            
+            if (ecc.mode_current) {
+                html += row('ECC 模式', ecc.mode_current, String(ecc.mode_current).toLowerCase() === 'enabled' ? 'good' : 'warn');
+                if (ecc.mode_pending && ecc.mode_pending !== ecc.mode_current) {
+                    html += row('待生效模式', ecc.mode_pending, 'warn');
+                }
+            }
+            
+            if (Object.keys(vol).length) {
+                html += `<div class="gpu-sub-title">Volatile（本次启动）</div>` + renderBucket(vol);
+                html += row('可纠正合计', ecc.volatile_correctable_total ?? 0, cls(ecc.volatile_correctable_total, false));
+                html += row('不可纠正合计', ecc.volatile_uncorrectable_total ?? 0, cls(ecc.volatile_uncorrectable_total, true));
+            }
+            
+            const units = ecc.legacy_units || {};
+            const unitLabels = { device_memory: '设备显存', register_file: '寄存器文件', l1_cache: 'L1 Cache', l2_cache: 'L2 Cache', texture_memory: '纹理缓存' };
+            Object.entries(units).forEach(([group, values]) => {
+                const uncorrectable = group === 'uncorrectable';
+                html += `<div class="gpu-sub-title">${uncorrectable ? '不可纠正（按单元）' : '可纠正（按单元）'}</div>`;
+                Object.entries(values).forEach(([key, value]) => {
+                    html += row(unitLabels[key] || key, value, cls(value, uncorrectable));
+                });
+            });
+            
+            if (Object.keys(agg).length) {
+                html += `<div class="gpu-sub-title">Aggregate（累计）</div>` + renderBucket(agg);
+                if (ecc.sram_threshold_exceeded) {
+                    html += row('SRAM 超阈值', ecc.sram_threshold_exceeded, String(ecc.sram_threshold_exceeded).toLowerCase() === 'yes' ? 'bad' : '');
+                }
+                html += row('可纠正合计', ecc.aggregate_correctable_total ?? 0, cls(ecc.aggregate_correctable_total, false));
+                html += row('不可纠正合计', ecc.aggregate_uncorrectable_total ?? 0, cls(ecc.aggregate_uncorrectable_total, true));
+            }
+            
+            if (Object.keys(retired).length) {
+                html += `<div class="gpu-sub-title">Retired Pages（退役页）</div>`;
+                html += row('单bit错误页', retired.single_bit_ecc ?? 'N/A', cls(retired.single_bit_ecc, false));
+                html += row('双bit错误页', retired.double_bit_ecc ?? 'N/A', cls(retired.double_bit_ecc, true));
+                html += row('待退役页', retired.pending_page_blacklist ?? 'N/A', cls(retired.pending_page_blacklist, false));
+            }
+            
+            const remapped = ecc.remapped_rows || {};
+            if (Object.keys(remapped).length) {
+                html += `<div class="gpu-sub-title">Remapped Rows（行重映射）</div>`;
+                html += row('可纠正行', remapped.correctable_error ?? remapped.correctable ?? 'N/A', cls(remapped.correctable_error ?? remapped.correctable, false));
+                html += row('不可纠正行', remapped.uncorrectable_error ?? remapped.uncorrectable ?? 'N/A', cls(remapped.uncorrectable_error ?? remapped.uncorrectable, true));
+                if (remapped.remapping_failure_occurred) {
+                    html += row('重映射失败', remapped.remapping_failure_occurred,
+                        String(remapped.remapping_failure_occurred).toLowerCase() === 'yes' ? 'bad' : '');
+                }
+            }
+            
+            const sources = ecc.aggregate_uncorrectable_sram_sources;
+            if (sources) {
+                const nonZero = Object.entries(sources).filter(([, v]) => parseInt(v) > 0);
+                if (nonZero.length) {
+                    html += `<div class="gpu-sub-title">不可纠正 SRAM 来源</div>`;
+                    nonZero.forEach(([k, v]) => html += row(ECC_SOURCE_LABELS[k] || k, v, 'bad'));
+                }
+            }
+            
+            if (ecc.status && ecc.status !== 'unknown') {
+                const detail = (ecc.detail || []).join('，');
+                const label = ecc.status === 'normal' ? 'ECC 正常'
+                    : ecc.status === 'critical' ? 'ECC 严重异常' : 'ECC 存在可纠正错误';
+                html += `<div class="gpu-status-line ${ecc.status}">${label}${detail ? '：' + detail : ''}</div>`;
+            } else if (!ecc.mode_current) {
+                html += `<div class="gpu-status-line unknown">该型号/日志未提供 ECC 计数</div>`;
+            }
+            
+            return html + '</div>';
+        }
+        
+        const ECC_SOURCE_LABELS = {
+            sram_l2: 'SRAM L2',
+            sram_sm: 'SRAM SM',
+            sram_microcontroller: 'SRAM 控制器',
+            sram_pcie: 'SRAM PCIE',
+            sram_other: 'SRAM 其他',
+        };
+        
+        function getGpuStatus(gpu, health) {
+            const thermal = gpu.thermal || {};
+            const temp = parseInt(thermal.current_temp);
+            const slowdown = parseInt(thermal.slowdown_temp);
+            const ecc = gpu.ecc || {};
+            const link = gpu.pcie_link || {};
+            
+            if (ecc.status === 'critical') return 'critical';
+            if (link.status === 'critical') return 'critical';
+            if (!isNaN(temp) && !isNaN(slowdown) && slowdown > 0 && temp >= slowdown) return 'critical';
+            
+            if (ecc.status === 'warning' || link.status === 'warning') return 'warning';
+            if (!isNaN(temp) && !isNaN(slowdown) && slowdown > 0 && temp >= slowdown - 10) return 'warning';
+            
+            return 'normal';
+        }
+        
+        function getStatusText(status) {
+            const map = { 'normal': '正常', 'warning': '警告', 'critical': '严重', 'unknown': '未知' };
+            return map[status] || '未知';
+        }
+        
+        function calcUsage(used, total) {
+            if (!used || !total) return 'N/A';
+            const u = parseInt(used);
+            const t = parseInt(total);
+            if (!u || !t) return 'N/A';
+            return Math.round(u / t * 100);
+        }
+        
+        function toggleGpuCard(idx) {
+            const card = document.getElementById('gpuCard' + idx);
+            if (card) {
+                card.classList.toggle('collapsed');
+            }
+        }
+        
+        function expandAllGpus() {
+            document.querySelectorAll('.gpu-card').forEach(card => card.classList.remove('collapsed'));
+        }
+        
+        function collapseAllGpus() {
+            document.querySelectorAll('.gpu-card').forEach(card => card.classList.add('collapsed'));
         }
 
         function analyzeBackendData(data) {
@@ -644,60 +1064,36 @@
             }
         }
 
-        function renderBasicInfo(info, driver, health) {
-            const perfState = health?.performance?.state || '正常';
-            const perfStatus = health?.performance?.status || 'unknown';
-            const statusMap = {
-                'P0': '最大性能',
-                'P1': '高性能',
-                'P2': '均衡',
-                'P3': '低功耗',
-                'P4': '节能',
-                'P5': '最低功耗',
-                'P6': '深度节能',
-                'P7': '深度节能',
-                'P8': '空闲',
-                'P9': '深度空闲',
-                'P10': '深度空闲',
-                'idle': '空闲',
-                'active': '运行中'
-            };
-            const statusText = statusMap[perfState] || statusMap[perfStatus] || perfState;
-            
-            document.getElementById('basicInfo').innerHTML = `
-                <div class="info-card"><h4>GPU型号</h4><div class="info-item"><span class="info-value">${info.product_name || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>GPU序列号</h4><div class="info-item"><span class="info-value">${info.serial_number || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>VBIOS版本</h4><div class="info-item"><span class="info-value">${info.vbios_version || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>驱动版本</h4><div class="info-item"><span class="info-value">${driver?.driver_version || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>CUDA版本</h4><div class="info-item"><span class="info-value">${driver?.cuda_version || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>运行状态</h4><div class="info-item"><span class="info-value">${statusText}</span></div></div>
-            `;
-        }
-
-        function renderMemInfo(mem) {
-            document.getElementById('memInfo').innerHTML = `
-                <div class="info-card"><h4>总显存</h4><div class="info-item"><span class="info-value">${mem.total || 'N/A'} MiB</span></div></div>
-                <div class="info-card"><h4>已用/可用</h4><div class="info-item"><span class="info-value">${mem.used || 'N/A'} / ${mem.free || 'N/A'}</span></div></div>
-            `;
-        }
-
-        function renderPciInfo(pci) {
-            document.getElementById('pciInfo').innerHTML = `
-                <div class="info-card"><h4>PCIe代际</h4><div class="info-item"><span class="info-value">Gen${pci.pcie_gen_current || 'N/A'}</span></div></div>
-                <div class="info-card"><h4>链路宽度</h4><div class="info-item"><span class="info-value">${pci.link_width_current || 'N/A'}</span></div></div>
-            `;
-        }
-
         function renderHealth(health) {
-            const temp = health.temperature?.current || 'N/A';
+            const temp = health.temperature?.current ?? 'N/A';
             const perf = health.performance?.state || 'N/A';
             const fan = health.fan?.speed || 'N/A';
             
-            document.getElementById('healthGrid').innerHTML = `
-                <div class="health-item"><div class="health-icon">🌡️</div><div class="health-value">${temp}°C</div><div class="health-label">温度</div></div>
-                <div class="health-item"><div class="health-icon">🚀</div><div class="health-value">${perf}</div><div class="health-label">状态</div></div>
-                <div class="health-item"><div class="health-icon">🌀</div><div class="health-value">${fan}</div><div class="health-label">风扇</div></div>
-            `;
+            const pcie = health.pcie_health || {};
+            const linkBw = pcie.current_bandwidth_text || 'N/A';
+            const linkStatus = pcie.status || 'unknown';
+            const linkText = { normal: '正常', warning: '降级/异常', critical: '异常', unknown: 'N/A' }[linkStatus] || 'N/A';
+            
+            const ecc = health.ecc || {};
+            const eccStatus = ecc.status || 'unknown';
+            const eccText = { normal: '无', warning: '可纠正', critical: '不可纠正', unknown: 'N/A' }[eccStatus] || 'N/A';
+            const eccValue = eccStatus === 'unknown' ? eccText
+                : `${eccText} ${Number(ecc.aggregate_correctable_total || 0) + Number(ecc.aggregate_uncorrectable_total || 0)}`;
+            
+            const item = (icon, value, label, cls) => `
+                <div class="health-item">
+                    <div class="health-icon">${icon}</div>
+                    <div class="health-value ${cls || ''}">${value}</div>
+                    <div class="health-label">${label}</div>
+                </div>`;
+            
+            document.getElementById('healthGrid').innerHTML =
+                item('🌡️', `${temp}°C`, '温度') +
+                item('🚀', perf, '状态') +
+                item('🌀', fan, '风扇') +
+                item('🔗', linkBw, 'PCIe 带宽', linkStatus) +
+                item('🧮', eccValue, 'ECC 错误', eccStatus) +
+                item('🩺', (health.overall_status?.status === 'healthy' ? '健康' : health.overall_status?.status === 'warning' ? '警告' : health.overall_status?.status === 'critical' ? '严重' : '未知'), '整体健康度', health.overall_status?.status === 'healthy' ? 'normal' : health.overall_status?.status);
         }
 
         function renderSummary() {
